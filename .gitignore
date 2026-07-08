@@ -1,2 +1,7 @@
 __pycache__/
 *.pyc
+*.pyo
+*Zone.Identifier
+*.pt
+*.npz
+runs/
