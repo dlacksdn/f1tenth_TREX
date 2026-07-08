@@ -1,0 +1,9 @@
+
+=== SOCHI ===
+[SOCHI] size=2000x2000 res=0.08534 m/px  free=3963500 (99.1%)
+  ribbon CC (start-pose) = 164003 px (4.1%)
+  skeleton: 4947 px
+  reversed centerline orientation to match start heading (+s = forward)
+  saved /home/dlacksdn/f1tenth_TREX/assets/maps/SOCHI_centerline.csv  (4947 pts)  L_track=492.19 m
+
+Done.

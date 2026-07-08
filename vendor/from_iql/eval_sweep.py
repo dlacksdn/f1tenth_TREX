@@ -63,6 +63,9 @@ def main():
     config = build_config(args.task)
     config.v_max = v_max
     config.seed = 0
+    if args.task == "f1tenth_SOCHI":            # (TREX M5-pre) SOCHI 런타임 주입
+        from sochi_patch import ensure_sochi
+        ensure_sochi()
     from dreamer import make_env
     env = make_env(config, "eval", 0)
     print(f"[sweep] run={run_dir} task={args.task} v_max={v_max} actor={'det' if det else 'gauss'} "

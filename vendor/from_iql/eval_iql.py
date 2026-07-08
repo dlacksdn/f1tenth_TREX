@@ -79,6 +79,7 @@ def run_episode(actor, env, mean, std, lidar_n, device="cpu", max_steps=100000):
     obs = env.reset()
     lap_times = []
     ep_return, length, cause = 0.0, 0, None
+    dist_m = 0.0   # (TREX M5) 주행거리 Σ|state[0]·20|·0.02 — 사전등록 2순위 지표(001 §8)
     while length < max_steps:
         o = build_obs({"lidar": obs["lidar"][None], "state": obs["state"][None]}, lidar_n)[0]
         o = ((o - mean) / std).astype(np.float32)
@@ -86,13 +87,15 @@ def run_episode(actor, env, mean, std, lidar_n, device="cpu", max_steps=100000):
         obs, reward, done, info = env.step({"action": np.asarray(a, dtype=np.float32)})
         ep_return += float(reward)
         length += 1
+        dist_m += abs(float(obs["state"][0])) * 20.0 * DT_WRAP
         lt = float(obs.get("log_lap_time_s", 0.0))
         if lt > 0.0:
             lap_times.append(lt)
         if done:
             cause = info.get("cause")
             break
-    return {"cause": cause, "lap_times": lap_times, "length": length, "return": ep_return}
+    return {"cause": cause, "lap_times": lap_times, "length": length, "return": ep_return,
+            "dist_m": round(dist_m, 2)}
 
 
 def main():
@@ -100,7 +103,7 @@ def main():
     ap.add_argument("--ckpt", required=True,
                     help="체크포인트 .pt 또는 run 디렉터리(디렉터리면 latest.pt 사용)")
     ap.add_argument("--task", default="f1tenth_Oschersleben",
-                    choices=["f1tenth_map_easy3", "f1tenth_Oschersleben"])
+                    choices=["f1tenth_map_easy3", "f1tenth_Oschersleben", "f1tenth_SOCHI"])
     ap.add_argument("--episodes", type=int, default=20)
     ap.add_argument("--v_max", type=float, default=None,
                     help="env action-space 속도상한. 미지정=config.common_v_max(권장; 학습 조화 frame 과 일치)")
@@ -126,6 +129,9 @@ def main():
     config = build_config(args.task)
     config.v_max = v_max
     config.seed = args.seed
+    if args.task == "f1tenth_SOCHI":            # (TREX M5-pre) SOCHI 런타임 주입
+        from sochi_patch import ensure_sochi
+        ensure_sochi()
     from dreamer import make_env
     env = make_env(config, "eval", 0)
 
