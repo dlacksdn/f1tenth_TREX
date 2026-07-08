@@ -46,8 +46,12 @@ import argparse
 import glob
 import json
 import os
+import sys
 
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import clear_pair, DIST_MARGIN, LAPTIME_MARGIN  # noqa: E402  (명확쌍 SSOT)
 
 # ── 랭킹 풀 기본값 (003 §5) — (data_root, folder) 다중 루트 ──
 CRASH_ROOT = "/home/dlacksdn/f1tenth_RL_project/runs/crash_data"
@@ -64,7 +68,7 @@ DEFAULT_POOL = [
 
 DT = 0.02          # SIM_TIMESTEP(0.01) × action_repeat(2)
 V_FRAME = 20.0     # state[:,0] = 실제속도 / 20 (실측 검증). dist 물리복원 상수.
-DIST_MARGIN = 27.5  # m, 트랙 10% — 명확쌍 dist 마진
+# 명확쌍 규칙(clear_pair)·마진 상수는 common.py(SSOT)에서 import — 학습과 갈리면 안 됨.
 
 
 def episode_metrics(path):
@@ -95,13 +99,6 @@ def sort_key(ep):
     # ③ 완주군은 랩타임↑(작을수록 위), 충돌군은 dist↓(클수록 위) — 그룹은 앞 키로 이미 분리됨
     third = ep["lap_time_total"] if not crashed else -ep["dist"]
     return (-ep["laps"], int(crashed), third, -ep["avg_v"])
-
-
-def clear_pair(a, b):
-    """a·b가 '명확한 쌍'인가(랭크 방향 무관, 대칭). 계층 상이 OR dist 차 ≥ 마진."""
-    tier_diff = (a["laps"] != b["laps"]) or (a["crashed"] != b["crashed"])
-    dist_diff = abs(a["dist"] - b["dist"]) >= DIST_MARGIN
-    return tier_diff or dist_diff
 
 
 def stratified_split(episodes, valid_frac=0.2, seed=0):
@@ -222,6 +219,8 @@ def main():
         "clear_pairs": pair_stats,
         "preorder_rule": "①laps↓ ②비충돌>충돌 ③완주=랩타임↑/충돌=dist↓ ④avg_v↓",
         "dist_margin_m": DIST_MARGIN,
+        "laptime_margin_s": LAPTIME_MARGIN,
+        "margin_amendment": "완주-완주(같은 laps) 쌍은 |랩타임차|≥5s 도 명확쌍 (2026-07-09 조정, common.py 참조)",
         "top10": [brief(e) for e in episodes[:10]],
         "bottom10": [brief(e) for e in episodes[-10:]],
     }
