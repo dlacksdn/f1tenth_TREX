@@ -126,6 +126,10 @@ def main():
     ap.add_argument("--l2_reg", type=float, default=0.01, help="Σw²(가중치만) 계수")
     ap.add_argument("--l1_coef", type=float, default=0.0, help="출력 |r̂| 억제(기본 비활성)")
     ap.add_argument("--noise", type=float, default=0.1, help="train 라벨플립 확률")
+    ap.add_argument("--comp_pair_frac", type=float, default=0.0,
+                    help="[조정옵션] 배치 쌍 중 완주-완주 명확쌍 강제 비율(0=v1 원안 그대로). "
+                         "v1 진단: comp-comp 쌍이 학습 draw의 0.2%뿐이라 속도선호를 못 배움"
+                         "(valid comp-comp acc 8~32% 체계적 역전) → 오버샘플링 조정 카드.")
     ap.add_argument("--eval_freq", type=int, default=200)
     ap.add_argument("--patience", type=int, default=10, help="무개선 eval 횟수(=2000 iter)")
     ap.add_argument("--g1_threshold", type=float, default=0.80)
