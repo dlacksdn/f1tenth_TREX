@@ -39,6 +39,9 @@ def main():
     ap.add_argument("--out", required=True, help="cap20_* 규약 폴더명")
     ap.add_argument("--seed", type=int, default=202)
     ap.add_argument("--no-save-complete", action="store_true")
+    ap.add_argument("--s_ranges", default=None,
+                    help="집중 스폰 s 구간들 'lo:hi,lo:hi,...' (m). 미지정=트랙 전역 균일. "
+                         "(P3-3차: 킬러 코너 상류 집중 수집용 — 007/008 참조)")
     args = ap.parse_args()
 
     from sochi_patch import ensure_sochi
@@ -81,8 +84,22 @@ def main():
             a = dist.sample().clamp(-1.0, 1.0)       # ★stochastic (수집 다양성)
         return {"action": a, "logprob": torch.zeros(1)}, None
 
+    # 스폰 s 분포: 균일(기본) 또는 지정 구간 합집합(길이 가중 샘플)
+    if args.s_ranges:
+        ranges = [tuple(map(float, r.split(":"))) for r in args.s_ranges.split(",")]
+        widths = np.array([hi - lo for lo, hi in ranges])
+        probs = widths / widths.sum()
+        print(f"[iql-rc] 집중 스폰 구간: {ranges} (길이 가중)", flush=True)
+
+        def sample_s():
+            k = int(rng.choice(len(ranges), p=probs))
+            return float(rng.uniform(*ranges[k]))
+    else:
+        def sample_s():
+            return float(rng.uniform(0.0, L))
+
     def spawn_pose():
-        s = float(rng.uniform(0.0, L))
+        s = sample_s()
         i = int(np.argmin(np.abs(s_arr - s)))
         head = float(np.arctan2(tang[i, 1], tang[i, 0]))
         return np.array([xy[i, 0], xy[i, 1], head], dtype=np.float32)
