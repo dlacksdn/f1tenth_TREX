@@ -158,6 +158,18 @@ def main():
     valid_idx = [k for k, e in enumerate(eps) if e["split"] == "valid"]
     print(f"[data] train {len(train_idx)} ep / valid {len(valid_idx)} ep", flush=True)
 
+    # ── [v2 조정] 완주-완주 명확쌍 오버샘플링 준비 (--comp_pair_frac > 0 일 때만) ──
+    #   v1 진단: 랜덤 추첨에서 완주쌍은 draw의 ~0.2% → "빠른완주>느린완주" 미학습(acc 8~32%).
+    #   처방: 배치의 comp_pair_frac 비율을 train 완주-완주 명확쌍에서 강제로 뽑는다.
+    comp_train = [k for k in train_idx if not eps[k]["crashed"]]
+    comp_pairs = [(i, j) for a, i in enumerate(comp_train) for j in comp_train[a + 1:]
+                  if clear_pair(eps[i], eps[j])]
+    if args.comp_pair_frac > 0:
+        if not comp_pairs:
+            raise ValueError("comp_pair_frac>0 인데 train 완주-완주 명확쌍이 0개 — 랭킹 풀 확인.")
+        print(f"[v2] 완주쌍 오버샘플링 ON: frac={args.comp_pair_frac} "
+              f"(train 완주 {len(comp_train)}ep → 명확 완주쌍 {len(comp_pairs)}개 풀)", flush=True)
+
     # ── valid 명확쌍 전체 + 세그먼트 고정(seed) — early stop·G1 판정용 ──
     vrng = np.random.default_rng(args.seed + 1)
     vpairs = []   # (better_k, worse_k, sb, lb, sw, lw, type)
@@ -204,15 +216,21 @@ def main():
         acc = {k: (correct[k] / total[k] if total[k] else None) for k in total}
         return acc
 
+    n_comp_target = int(round(args.batch_pairs * args.comp_pair_frac))
+
     def sample_train_batch():
-        """명확쌍 64개(rejection) + 세그먼트 → concat 배열과 분할길이·라벨."""
+        """명확쌍 64개 + 세그먼트 → concat 배열과 분할길이·라벨.
+        앞 n_comp_target 쌍은 완주-완주 풀에서(오버샘플링), 나머지는 기존 rejection."""
         segs, lens, labels = [], [], []
         n = 0
         while n < args.batch_pairs:
-            i, j = rng.choice(len(train_idx), 2, replace=False)
-            i, j = train_idx[i], train_idx[j]
-            if not clear_pair(eps[i], eps[j]):
-                continue
+            if n < n_comp_target:
+                i, j = comp_pairs[int(rng.integers(len(comp_pairs)))]
+            else:
+                i, j = rng.choice(len(train_idx), 2, replace=False)
+                i, j = train_idx[i], train_idx[j]
+                if not clear_pair(eps[i], eps[j]):
+                    continue
             bet, wor = (i, j) if eps[i]["rank"] < eps[j]["rank"] else (j, i)
             # x/y 위치 랜덤 배치(라벨 0=x better, 1=y better)
             if rng.random() < 0.5:
